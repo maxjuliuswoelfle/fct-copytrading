@@ -3,7 +3,7 @@
 
 Auftrag Max W. (04.12.): „Wer nur bei Ablefy kündigt, bekommt heute nie eine Zeile. Leg mir bis Montag einen Plan vor, wie der neue Abgleich für solche Kündiger von selbst eine Zeile zum Laufzeitende anlegt und mir das meldet. Noch nichts bauen.“
 
-**Gebaut ist nichts. Dieser Plan wartet auf dein Ja.**
+**Gebaut ist nichts.** Antwort Max W. (04.12., spät): „einverstanden wie empfohlen. Am Montag geht die Automatik scharf, wie sie getestet ist, der Kündiger-Schritt kommt danach mit eigenem Ja.“ Der Bau wartet also auf dieses eigene Ja.
 
 ## Das Problem in einem Satz
 
@@ -78,6 +78,8 @@ Geprüft über alle 675 Bestellungen: 194 sind gekündigt, keine zweimal. Nur be
 ## Offene Entscheidung dazu
 
 Support-Kündigungen stehen seit September als `permanent` in der Tabelle (Dauerbann, der bei neuer Zahlung von selbst aufgehoben wird). Deine Ansage vom 04.12. lautet „wie bei allen Selbst-Kündigern: ohne Sperre“. Mein Vorschlag: neue Ablefy-Zeilen als `kulanz`, die bestehenden Support-Zeilen nicht anfassen. Am Sonntag 06.12. läuft Mentzer (Zeile 33) deshalb als `permanent`, Quinke und Baur als `kulanz`. Wenn du das einheitlich willst, sag es, dann stelle ich die offenen Support-Zeilen um.
+
+**Entschieden (Max W., 04.12.): „Mentzer: so lassen.“** Die bestehenden Support-Zeilen bleiben `permanent`, neue Ablefy-Zeilen werden `kulanz`.
 
 ## Reihenfolge, Empfehlung
 
