@@ -14,7 +14,17 @@ Der Rest dieser Datei ist der Stand **vor** dem Entzug. Umgesetzt wurde:
 - **Close:** alle 50 „Inaktiv", Entzug 04.12.2026, direkt in Close geprüft.
 - **Sicherung:** `/root/backup-nichtzahler-20261204/`.
 - **Liste „von Hand" (33):** die 31 aus Punkt 2 im „Vorschlag für Schritt 2" plus Usemann und Sardi. Sie können weiter in den Gruppen sitzen.
-- **Noch offen:** die neun Wartenden ab 08.12. erneut prüfen; Automatik scharf erst nach Ja am 07.12.
+- **Noch offen:** die Wartenden ab 08.12. erneut prüfen (inzwischen zehn, siehe unten); Automatik scharf erst nach Ja am 07.12.
+
+## Bau der Automatik am 04.12. (Trockentest, nicht scharf)
+
+Gebaut nach dem Plan weiter unten, auf dem Server ist nichts installiert. Einzelheiten: Logbuch 2026-12-04 (3), Regeln und Einführungsschritte in der Wissensbasis.
+
+- **Dateien (`07 System/`):** `(C) check_nichtzahler.py` v4, `(C) nichtzahler_abgleich.py`, `(C) revoke_access_daily.py` (drei Änderungen), `(C) nichtzahler-abgleich.service` + `.timer`, `(C) test_nichtzahler_abgleich.py`.
+- **Abweichungen vom Plan:** (1) Dritte Schwäche im Check behoben: Ablefys Kündigungs-GRANT hebt eine Zahlungspause nicht mehr auf. (2) SEPA: Eine laufende Lastschrift deckt nur, solange danach nichts kam. (3) Der Job prüft Zahlungsausfall-Zeilen über den Check statt über `had_regrant()`. (4) Namens-Treffer unter anderer Mail halten eine Zeile an (`aborted_namenstreffer`) statt sie nur zu melden.
+- **Test:** Testskript 105 von 105, lokal und auf Server 2. Auf echten Daten nur lesend: alte Logik gegen v4 mit 2 erklärten Abweichungen (Sauer 114, Ebner 174), alter gegen neuer Job im Probelauf identisch, Abgleich-Probe trifft die Wartenden mit den erwarteten Terminen.
+- **Zehnter Wartender:** Marcel Seidel (305), pausiert seit 02.12., Frist endet 09.12., keine Telegram-ID. Fehlt in der Tabelle „noch in der Frist" unten, weil die mit 3 Tagen Kulanz gerechnet ist.
+- **Berichtigung zur Tabelle unten:** Sauer (114) steht unter „selbst gekündigt, bezahlt bis 28.10.". Richtig: bezahlt bis 28.09., pausiert am 29.09., gekündigt am 03.10. Ebner (174): pausiert am 29.09., nicht am 02.10. Am Entzug ändert das nichts.
 
 ## Kurzfassung
 

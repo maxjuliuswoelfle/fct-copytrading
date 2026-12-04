@@ -1,0 +1,9 @@
+[Unit]
+Description=Nichtzahler-Abgleich — laeuft 10 Min vor dem taeglichen Zugangsentzug (08:55 UTC)
+
+[Timer]
+OnCalendar=*-*-* 08:45:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

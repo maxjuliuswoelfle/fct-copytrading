@@ -1,0 +1,13 @@
+[Unit]
+Description=Nichtzahler-Abgleich: Zahlungsausfall -> Entzugs-Zeile mit 7 Tagen Frist
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/botuser/scripts
+# NOCH NICHT INSTALLIERT (Stand 2026-12-04). Scharf erst nach dem Ja von Max W.
+# Der Stichtag ist der Tag des Scharfschaltens: nur Zahlungsausfaelle AB diesem Tag
+# laufen automatisch, alles davor meldet der Abgleich nur (Altbestand).
+# Zum Zurueckschalten auf PROBE einfach --apply entfernen.
+# Braucht im selben Ordner: check_nichtzahler.py (v4) und revoke_access_daily.py (Stand 2026-12-04).
+ExecStart=/usr/bin/python3 nichtzahler_abgleich.py --apply --stichtag 2026-12-07
