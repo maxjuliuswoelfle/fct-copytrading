@@ -6,8 +6,9 @@ After=network.target
 Type=oneshot
 WorkingDirectory=/home/botuser/scripts
 # NOCH NICHT INSTALLIERT (Stand 2026-12-04). Scharf erst nach dem Ja von Max W.
-# Der Stichtag ist der Tag des Scharfschaltens: nur Zahlungsausfaelle AB diesem Tag
-# laufen automatisch, alles davor meldet der Abgleich nur (Altbestand).
+# Stichtag 2026-12-05 (Entscheidung Max W. 04.12.2026): nur Zahlungsausfaelle AB diesem Tag
+# laufen automatisch, alles davor meldet der Abgleich nur (Altbestand). Der Stichtag bleibt
+# fest, auch wenn spaeter scharfgeschaltet wird; sonst blieben die Ausfaelle dazwischen liegen.
 # Zum Zurueckschalten auf PROBE einfach --apply entfernen.
 # Braucht im selben Ordner: check_nichtzahler.py (v4) und revoke_access_daily.py (Stand 2026-12-04).
-ExecStart=/usr/bin/python3 nichtzahler_abgleich.py --apply --stichtag 2026-12-07
+ExecStart=/usr/bin/python3 nichtzahler_abgleich.py --apply --stichtag 2026-12-05

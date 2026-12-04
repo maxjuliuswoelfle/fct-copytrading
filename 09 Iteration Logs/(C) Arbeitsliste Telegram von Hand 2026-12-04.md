@@ -1,7 +1,24 @@
 # (C) Arbeitsliste: 33 Konten ohne Telegram-ID, mögliche Accounts in Main + Scalp
 > ↩ [[CLAUDE|FCT Copytrading]] · gehört zu [[09 Iteration Logs/(C) Nichtzahler-Check 2026-12-04|(C) Nichtzahler-Check 2026-12-04]] · Stand 04.12.2026, 17:22 UTC
 
-Auftrag Max W. (04.12.): je Konto Name, E-Mail und die Accounts in Main und Scalp, deren Anzeigename oder Benutzername passen könnte, auch Teiltreffer. **Nur gelesen. Niemand wurde entfernt, an der Datenbank ist nichts geändert.**
+Auftrag Max W. (04.12.): je Konto Name, E-Mail und die Accounts in Main und Scalp, deren Anzeigename oder Benutzername passen könnte, auch Teiltreffer. **Nur gelesen. Niemand wurde entfernt, an der Datenbank ist nichts geändert.** Das gilt für die Liste selbst. Was danach passiert ist, steht im nächsten Abschnitt.
+
+## Stand nach der Antwort von Max W. (04.12.2026, 18:04 UTC)
+
+Max W. hat die fünf mittleren Treffer unter zwei Bedingungen bestätigt, die je Konto vorher zu prüfen waren: Der Telegram-Account gehört zu keinem anderen Konto. Und es gibt kein anderes Konto, auf das er genauso gut passen würde (gleicher Vorname mit passendem Initial oder Anlage im selben Zeitfenster). Sonst nicht entfernen und das Konto nennen.
+
+| Konto | Telegram-ID | Prüfung der zwei Bedingungen | Stand |
+|---|---|---|---|
+| 272 Dejan Trandafilovic | `5019802926` | erfüllt: kein anderes Konto und kein anderer Zahler heißt Dejan | entfernt 18:03 UTC, Zeile 74 `done` |
+| 370 Albertas Maciukaitis | `1298659668` | erfüllt: einziges Konto im Zeitfenster, Mail des Kontos enthält „alberto“; Albert Maier (146) wurde am 28.06. angelegt, nicht im Fenster | entfernt 18:03 UTC, Zeile 76 `done` |
+| 372 Alexander Trumpes | `7829482865` | erfüllt: einziges Konto im Zeitfenster (Beitritt 6 Minuten nach Anlage); 14 andere Alexander/Alex/Sascha, keiner im Fenster, Profil ohne Initial | entfernt 18:03 UTC, Zeile 92 `done` |
+| 428 Josef Zierhofer | `7535739185` | erfüllt: einziges Konto im Zeitfenster (Beitritt 3 Minuten nach Anlage); Josef Knechtges (380) wurde am 06.07. angelegt | entfernt 18:03 UTC, Zeile 98 `done` |
+| 420 Marco Schenk | `8288319595` | **zweite Bedingung nicht eindeutig** | **nicht entfernt, wartet auf Max** |
+
+- **Die vier Entfernten:** Telegram-ID in `dashboard_users` nachgetragen, bestehende Zeile von `needs_manual` auf `pending` gestellt, Probelauf (genau diese vier fällig, alle `member`/`member`), dann der Ablauf-Job. Ohne Sperre (`kulanz`). Unabhängig gegengeprüft: alle vier `left` in Main und Scalp. Telegram zählt danach 350 (Main) / 328 (Scalp), vorher 354 / 332.
+- **420 Schenk, warum zurückgestellt:** Der Account „Marco“ @SirHawkman trat am 20.07. um 20:29 in Scalp bei, eine Minute nach der Anlage von Konto 420. Im selben Zeitfenster wurden aber zwei weitere Konten angelegt: 419 Johann Schnoor (14 Minuten vor dem Beitritt, selbst einer der 33) und 418 Öznur Cakir (33 Minuten davor, zahlt, ohne Telegram-ID). Nach dem Wortlaut der zweiten Bedingung („Anlage im selben Zeitfenster“) ist das nicht eindeutig. Für 420 spricht der Vorname: kein anderes Konto mit Marco/Mark liegt im Fenster. Konto 420 ist unverändert (DB gesperrt, Zeile 81 `needs_manual`, keine ID eingetragen), der Account sitzt weiter in Main und Scalp.
+- **Die übrigen 28 bleiben, wie sie sind** (Max W., 04.12.: „Von Hand entferne ich niemanden.“). Sie sind in DB und Close gesperrt, die Einladungslinks sind widerrufen. Ob sie noch in den Gruppen sitzen, kann der Bot nicht feststellen (11 mit schwachem Treffer, 17 ohne möglichen Treffer).
+- **Nicht auf dieser Liste, aber im selben Zug:** Martin Quinke (383) = `265501241` (von Max W. bestätigt, früher @quinkem). Er hat eine Zeile zum Laufzeitende 06.12. bekommen (Zeile 100), ebenso Andreas Baur (495, Zeile 101).
 
 ## Ergebnis in Kürze
 

@@ -9,7 +9,7 @@ Er legt nur Zeilen in scheduled_access_revocations an, die der Ablauf-Job (revok
   (ohne Flag)   PROBE: zeigt, was passieren wuerde. Datenbank nur lesend, kein Telegram, kein Token.
   --apply       schreibt Zeilen und schickt Max eine Sammel-DM (nur wenn sich etwas geaendert hat)
 
-Aufruf:  cd /home/botuser/scripts && python3 nichtzahler_abgleich.py --stichtag 2026-12-07 [--apply]
+Aufruf:  cd /home/botuser/scripts && python3 nichtzahler_abgleich.py --stichtag 2026-12-05 [--apply]
   --stichtag JJJJ-MM-TT   Pflicht. Nur Ausfaelle AB diesem Tag laufen automatisch. Alles davor ist
                           Altbestand: wird gemeldet, aber nicht angefasst (Entscheidung Max W.).
   --now ISO, --db PFAD    nur in der Probe (Stichzeit simulieren, Sicherung pruefen)
