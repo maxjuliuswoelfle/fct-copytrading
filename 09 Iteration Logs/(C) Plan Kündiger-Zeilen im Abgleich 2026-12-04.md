@@ -3,7 +3,7 @@
 
 Auftrag Max W. (04.12.): „Wer nur bei Ablefy kündigt, bekommt heute nie eine Zeile. Leg mir bis Montag einen Plan vor, wie der neue Abgleich für solche Kündiger von selbst eine Zeile zum Laufzeitende anlegt und mir das meldet. Noch nichts bauen.“
 
-**Gebaut ist nichts.** Antwort Max W. (04.12., spät): „einverstanden wie empfohlen. Am Montag geht die Automatik scharf, wie sie getestet ist, der Kündiger-Schritt kommt danach mit eigenem Ja.“ Der Bau wartet also auf dieses eigene Ja.
+**Gebaut ist nichts.** Antwort Max W. (04.12., spät): „einverstanden wie empfohlen. Am Montag geht die Automatik scharf, wie sie getestet ist, der Kündiger-Schritt kommt danach mit eigenem Ja.“ Der Bau wartet also auf dieses eigene Ja. **Stand 07.12.:** Die Automatik ist seit 10:11 UTC scharf (ohne Kündiger-Schritt). Max W. am 07.12.: „Der Kündiger-Schritt kommt danach als eigener Schritt mit eigenem Ja, nicht heute.“
 
 ## Das Problem in einem Satz
 

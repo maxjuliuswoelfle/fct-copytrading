@@ -5,7 +5,7 @@ After=network.target
 [Service]
 Type=oneshot
 WorkingDirectory=/home/botuser/scripts
-# NOCH NICHT INSTALLIERT (Stand 2026-12-04). Scharf erst nach dem Ja von Max W.
+# SCHARF seit 2026-12-07 nach dem Ja von Max W. (Probelauf am selben Tag: niemand neu betroffen).
 # Stichtag 2026-12-05 (Entscheidung Max W. 04.12.2026): nur Zahlungsausfaelle AB diesem Tag
 # laufen automatisch, alles davor meldet der Abgleich nur (Altbestand). Der Stichtag bleibt
 # fest, auch wenn spaeter scharfgeschaltet wird; sonst blieben die Ausfaelle dazwischen liegen.
