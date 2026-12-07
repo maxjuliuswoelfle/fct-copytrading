@@ -8,6 +8,13 @@
 ---
 
 ## Session-Protokoll
+> **2026-12-07 (3)** — **Log-Prüfung des ersten scharfen Laufs für Di 08.12. eingeplant (Ja von Max W.). Nur gelesen, nichts geändert.**
+> - **Auftrag Max W. (07.12.):** „Ja, bitte morgen nach dem ersten scharfen Lauf (nach 13:00 Uhr Dubai) die Logs prüfen und mir das Ergebnis zeigen.“
+> - **Geplante Aufgabe** `erster-scharfer-lauf-08-12` (Claude-App, einmalig Di 08.12. 13:10 Uhr Dubai = 09:10 UTC, nur lesend, gespeichert im Auto-Modus): liest Timer, Dienste, Journal, die Zeilen vom 08.12. in `nichtzahler_abgleich.log` und `revoke_access_daily.log`, dazu Tabelle und Zeile 36. Beide Lese-Aufrufe heute (13:52 UTC) auf Server 2 getestet. ⚠️ Läuft nur, wenn die App offen und der Rechner wach ist, sonst beim nächsten Start.
+> - **Erwartet:** Abgleich `APPLY` mit NEU 0, ZURÜCKGEZOGEN 0, ALTBESTAND 9, Schlusszeile „Keine Aenderung, keine DM.“, Tabelle weiter 103 Zeilen. Job: nur Zeile 36 (Moumin, `permanent`), in beiden Gruppen `kicked`, `fertig: done`; danach `pending` 13, `done` 61.
+> - **Stand 13:52 UTC:** beide Timer `enabled`/`active`, 103 Zeilen (`pending` 14, `done` 60, `needs_manual` 28, `aborted_regrant` 1), Zeile 36 `pending`, Konto 493 aktiv, `paid`, Zugang bis 08.12. Für Scharfenberg genau eine Zeile (103).
+> - **Am Rand:** Max' Auftrag vom Mittag kam ein zweites Mal wortgleich an. Nicht erneut ausgeführt (sonst doppelte Zeile für Scharfenberg), nur den Stand gelesen.
+>
 > **2026-12-07 (2)** — **Nichtzahler-Automatik SCHARF geschaltet (Ja von Max W.). Zeile 103 für Scharfenberg zum 13.12. angelegt, Prüfung am 12.12. eingeplant. Kündiger-Schritt ausdrücklich nicht heute.**
 > - **Auftrag Max W. (07.12.):** „1. Ja, Nichtzahler-Automatik scharf schalten. 2. Scharfenberg: Zeile zum 13.12. anlegen, ohne Sperre wie bei Schnell. Am 12.12. noch einmal gegen Ablefy prüfen, ob er wieder aufgenommen hat, und mir das Ergebnis zeigen, bevor der Job läuft. 3. Doku committen und hochladen. 4. Der Kündiger-Schritt kommt danach als eigener Schritt mit eigenem Ja, nicht heute.“
 > - **Sicherung (10:07 UTC, außerhalb des Fensters 08:40 bis 09:10):** `/root/backup-nichtzahler-automatik-20261207/` (700) mit `copy_trading_vor_scharfschalten_1007.db` (`integrity_check ok`, Zeilenzahlen wie live: 475 Konten, 102 Entzugs-Zeilen, 6319 Webhook-Logs), `revoke_access_daily.py.alt` (md5 `e292ddae…`), `revoke-access-daily.service.alt`, `revoke-access-daily.timer.alt`.
