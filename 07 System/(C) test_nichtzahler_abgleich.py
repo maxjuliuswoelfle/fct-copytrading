@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""(C) test_nichtzahler_abgleich.py — Trockentest der Nichtzahler-Automatik (2026-12-04).
+"""(C) test_nichtzahler_abgleich.py — Trockentest der Nichtzahler-Automatik (2026-12-04, Kuendiger-Schritt 2026-12-09).
 
-Prueft check_nichtzahler.py (v4), nichtzahler_abgleich.py und den geaenderten revoke_access_daily.py
-im Zusammenspiel. Fasst nichts Echtes an:
+Prueft check_nichtzahler.py (v5), nichtzahler_abgleich.py und den geaenderten revoke_access_daily.py
+im Zusammenspiel. Abschnitte 1 bis 9: Zahlungsausfall-Teil, ohne den Schalter --kuendiger.
+Abschnitte 10 bis 16: Kuendiger-Schritt mit dem Schalter. Fasst nichts Echtes an:
   - eigener temporaerer Ordner (wird am Ende entfernt), darin eine LEERE Datenbank mit der Struktur
     der echten. Die Struktur wird aus einer DB-Kopie/Sicherung gelesen (nur lesend) oder aus schema.sql.
   - nur erfundene Testkonten (…@test.invalid), erfundene .env mit Test-Token
@@ -166,21 +167,37 @@ class Welt:
         self.ev(k, tage_her - 0.0001, "payment.error", state, **kw)
         self.ev(k, tage_her - 0.0002, "order.subscription.paused", state, **kw)
 
-    def kuendigung(self, k, tage_her, ende_in=None, mit_grant=True, **kw):
+    def kuendigung(self, k, tage_her, ende_in=None, mit_grant=True, grant_zuerst=False, **kw):
+        """grant_zuerst: Ablefys Zugangs-Event steht VOR dem Kuendigungs-Event im Log (in echt der haeufigere Fall)."""
+        if grant_zuerst:
+            self.zugang(k, tage_her, "GRANT", "subscription_canceled", iso(-ende_in, nur_tag=True), **kw)
+            self.ev(k, tage_her - 0.0001, "order.subscription.canceled", "subscription_canceled", **kw)
+            return
         self.ev(k, tage_her, "order.subscription.canceled", "subscription_canceled", **kw)
         if mit_grant:
             self.zugang(k, tage_her - 0.0001, "GRANT", "subscription_canceled", iso(-ende_in, nur_tag=True), **kw)
         else:
             self.zugang(k, tage_her - 0.0001, "REVOKE", "subscription_canceled", **kw)
 
+    def wiederaufnahme(self, k, tage_her, bis_in, mit_zahlung=True, **kw):
+        """Abo laeuft wieder: Zugang, auf Wunsch Zahlung, dann order.subscription.paying (alle 'active_subscription')."""
+        bis = iso(-bis_in, nur_tag=True)
+        self.zugang(k, tage_her, "GRANT", "active_subscription", bis, **kw)
+        if mit_zahlung:
+            self.ev(k, tage_her - 0.0001, "payment.successful", "active_subscription", amount=79.95,
+                    payments_schedule_next_rate_date=bis, **kw)
+        self.ev(k, tage_her - 0.0002, "order.subscription.paying", "active_subscription",
+                payments_schedule_next_rate_date=bis, **kw)
+
     def zeile(self, k, revoke_at, mode="kulanz", source="zahlungsausfall", status="pending", valid_until=None,
-              result=None):
+              result=None, angelegt_vor=0):
         cur = self.con.execute(
             "INSERT INTO scheduled_access_revocations (dashboard_user_id, customer_id, email, name, revoke_at, "
             "valid_until, invite_link, telegram_user_id, mode, source, reason, status, created_at, result) "
             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (k["id"], k["cust"], k["email"], f"{k['vor']} {k['nach']}", str(revoke_at), valid_until or iso(5, True),
-             k["link"], k["tg"], mode, source, "Testzeile", status, iso(0), result))
+             k["link"], k["tg"], mode, source, "Testzeile", status,
+             (N - timedelta(days=angelegt_vor)).isoformat(timespec="seconds"), result))
         return cur.lastrowid
 
     def zeilen(self, k, source=None):
@@ -325,7 +342,7 @@ def lauf(quelle, tmp):
     w.zahlung(k["sepa_nur_fehler"], 34); w.ev(k["sepa_nur_fehler"], 4, "payment.pending", "active_subscription", payment_method="sepa")
     w.ev(k["sepa_nur_fehler"], 3, "payment.error", "active_subscription", payment_method="sepa")
 
-    print("\n1) Check v4: Einstufung je Konto (ohne Kulanztage)")
+    print("\n1) Check v5: Einstufung je Konto (ohne Kulanztage)")
     recs = {r["id"]: r for r in chk.pruefe_alle(con, N, kulanz_tage=0, nur_aktive=False)}
     soll = {"pause_neu": "A", "pause_alt": "A", "sepa_offen": "OK", "sepa_geplatzt": "A", "kuend_zahlt": "OK",
             "doppel": "OK", "intern": "A", "notes": "A", "namens": "A", "fehler_c": "C", "kuend_nach_pause": "A",
@@ -343,7 +360,9 @@ def lauf(quelle, tmp):
     r = recs[k["pause_kuend_revoke"]["id"]]
     check(r["pause"] and r["pause"].date() == HEUTE - timedelta(days=5),
           "Pause, dann Kuendigungs-REVOKE: Pausentag bleibt der erste Zahlungs-REVOKE", fmt_d(r["pause"]))
-    check(recs[k["kuend_zahlt"]["id"]]["pay_after_cancel"] is not None, "Zahlung nach Kuendigung zaehlt")
+    r = recs[k["kuend_zahlt"]["id"]]
+    check(r["cat"] == "OK" and r["resumed"] is not None and not r["kuend"],
+          "Zahlung nach Kuendigung zaehlt (v5: als Wiederaufnahme, die Kuendigung gilt nicht mehr)", r["warum"])
     check(bool(recs[k["namens"]["id"]]["alt"]) and "erika.zweitmail" in recs[k["namens"]["id"]]["alt"],
           "Namens-Treffer unter anderer E-Mail erkannt")
     check(recs[k["sepa_offen"]["id"]]["sepa"] and not recs[k["sepa_geplatzt"]["id"]]["sepa"],
@@ -552,6 +571,13 @@ def lauf(quelle, tmp):
     check(ok, "Abgleich laedt einen Job ohne Import-Schutz nicht (der liefe sonst beim Import los)")
     check(all(m in ("getChatMember", "banChatMember", "unbanChatMember", "revokeChatInviteLink", "sendMessage")
               for m in tgm.methoden()), "kein unerwarteter Telegram-Aufruf im ganzen Test")
+    check(not con.execute("SELECT 1 FROM scheduled_access_revocations WHERE source='ablefy_kuendigung'").fetchone(),
+          "Abschnitte 1 bis 9 (ohne Schalter): keine einzige Kuendiger-Zeile entstanden")
+
+    kuendiger_schritt(con, w, k, tgm, chk, abg, job, scripts, db, S)
+
+    check(all(m in ("getChatMember", "banChatMember", "unbanChatMember", "revokeChatInviteLink", "sendMessage")
+              for m in tgm.methoden()), "kein unerwarteter Telegram-Aufruf im ganzen Test (mit Kuendiger-Schritt)")
 
     con.close()
     gut = sum(1 for ok, _ in ERGEBNISSE if ok)
@@ -560,6 +586,270 @@ def lauf(quelle, tmp):
         if not ok:
             print("  FAIL:", text)
     return 0 if gut == len(ERGEBNISSE) else 1
+
+
+def kuendiger_schritt(con, w, k, tgm, chk, abg, job, scripts, db, S):
+    """Abschnitte 10 bis 16: der Kuendiger-Schritt (Schalter --kuendiger, check v5)."""
+    KQ = "ablefy_kuendigung"
+
+    def kz(name):
+        return w.zeilen(k[name], KQ)
+
+    def plus(tage):
+        return (HEUTE + timedelta(days=tage)).isoformat()
+
+    def zeile(rid):
+        return con.execute("SELECT status, COALESCE(result,'') FROM scheduled_access_revocations WHERE id=?", (rid,)).fetchone()
+
+    # ---------------- Konten
+    k["kd_neu"] = w.konto("kd_neu", tg=7101, link="https://t.me/+linkKdNeu")
+    w.zahlung(k["kd_neu"], 20, naechste_in=10); w.kuendigung(k["kd_neu"], 3, ende_in=10)
+    k["kd_ohne_id"] = w.konto("kd_ohne_id", link="https://t.me/+linkKdOhne")
+    w.zahlung(k["kd_ohne_id"], 20, naechste_in=10); w.kuendigung(k["kd_ohne_id"], 3, ende_in=10, grant_zuerst=True)
+    k["kd_support"] = w.konto("kd_support", tg=7102)
+    w.zahlung(k["kd_support"], 18, naechste_in=12); w.kuendigung(k["kd_support"], 2, ende_in=12)
+    z_kd_support = w.zeile(k["kd_support"], plus(12), mode="permanent", source="support", valid_until=iso(-12, True))
+    k["kd_intern"] = w.konto("kd_intern", kid=11)
+    w.zahlung(k["kd_intern"], 20, naechste_in=10); w.kuendigung(k["kd_intern"], 3, ende_in=10)
+    k["kd_wieder"] = w.konto("kd_wieder", tg=7103)
+    w.zahlung(k["kd_wieder"], 22, naechste_in=8); w.kuendigung(k["kd_wieder"], 4, ende_in=8, grant_zuerst=True)
+    # Muster Scharfenberg: Kuendigung, Laufzeit vorbei, spaeter wieder aufgenommen und gezahlt
+    for name in ("kd_scharf", "kd_zweimal"):
+        k[name] = w.konto(name, tg=7104 if name == "kd_scharf" else 7109)
+        w.zahlung(k[name], 60); w.kuendigung(k[name], 45, ende_in=-30)
+        w.zugang(k[name], 26, "REVOKE", "payment_paused")
+        w.ev(k[name], 25.9999, "order.subscription.paused", "active_subscription")
+        w.wiederaufnahme(k[name], 25.999, bis_in=4)
+    w.kuendigung(k["kd_zweimal"], 3, ende_in=4, grant_zuerst=True)          # ... und erneut gekuendigt
+    k["kd_pause"] = w.konto("kd_pause", tg=7110)
+    w.zahlung(k["kd_pause"], 33); w.pause(k["kd_pause"], 3); w.kuendigung(k["kd_pause"], 2, ende_in=27)
+    k["kd_job_zahlt"] = w.konto("kd_job_zahlt", tg=7105)
+    w.zahlung(k["kd_job_zahlt"], 25, naechste_in=5); w.kuendigung(k["kd_job_zahlt"], 5, ende_in=5)
+    k["kd_namen"] = w.konto("kd_namen", vor="Karla", nach="Zweitmail")
+    w.zahlung(k["kd_namen"], 20, naechste_in=10); w.kuendigung(k["kd_namen"], 3, ende_in=10)
+    w.zahlung(k["kd_namen"], 1, naechste_in=29, order="90004444", email="karla.neu@test.invalid")
+    k["kd_wechsel"] = w.konto("kd_wechsel", tg=7111)
+    w.zahlung(k["kd_wechsel"], 25, naechste_in=5); w.kuendigung(k["kd_wechsel"], 4, ende_in=5)
+    w.zahlung(k["kd_wechsel"], 2, naechste_in=360, order="90003333")
+    k["kd_einmal"] = w.konto("kd_einmal", tg=7106)
+    w.zahlung(k["kd_einmal"], 20, naechste_in=10); w.kuendigung(k["kd_einmal"], 3, ende_in=10)
+    k["kd_status"] = w.konto("kd_status", pstat="pending")
+    w.zahlung(k["kd_status"], 20, naechste_in=10); w.kuendigung(k["kd_status"], 3, ende_in=10)
+    k["kd_max_wieder"] = w.konto("kd_max_wieder", tg=7107)
+    w.zahlung(k["kd_max_wieder"], 27, naechste_in=3); w.kuendigung(k["kd_max_wieder"], 6, ende_in=3)
+    z_kd_max = w.zeile(k["kd_max_wieder"], plus(3), mode="kulanz", source="max", valid_until=iso(-3, True), angelegt_vor=5)
+    k["kd_vorzeitig"] = w.konto("kd_vorzeitig", tg=7108)                    # vorzeitig gekuendigt: Ende VOR dem bezahlten Zeitraum
+    w.zahlung(k["kd_vorzeitig"], 5, naechste_in=25); w.kuendigung(k["kd_vorzeitig"], 2, ende_in=3)
+    k["kd_rate"] = w.konto("kd_rate")                                       # Rate nach der Kuendigung, Abo bleibt gekuendigt
+    w.zahlung(k["kd_rate"], 40); w.kuendigung(k["kd_rate"], 10, ende_in=2)
+    w.ev(k["kd_rate"], 5, "payment.successful", "subscription_canceled", amount=79.95,
+         payments_schedule_next_rate_date=iso(-25, True))
+
+    print("\n10) Check v5: Kuendigung gilt / gilt nicht mehr")
+    recs = {r["id"]: r for r in chk.pruefe_alle(con, N, kulanz_tage=0, nur_aktive=False)}
+
+    def rec(name):
+        return recs[k[name]["id"]]
+
+    r = rec("kd_neu")
+    check(r["cat"] == "OK" and r["kuend"] and r["kuend_ende"].date().isoformat() == plus(10) and r["resumed"] is None,
+          "Kuendigung, Zugang laeuft noch: kuend gilt, Ende laut Ablefy", str(r["kuend_ende"]))
+    r = rec("kd_ohne_id")
+    check(r["kuend"] and r["kuend_ende"].date().isoformat() == plus(10),
+          "Zugangs-Event VOR dem Kuendigungs-Event im Log: Ende wird trotzdem erkannt", str(r["kuend_ende"]))
+    r = rec("kd_scharf")
+    check(r["cat"] == "OK" and not r["kuend"] and r["resumed"] is not None and r["canceled"] is None,
+          "Muster Scharfenberg: nach 'Abo laeuft wieder' gilt die Kuendigung nicht mehr", r["warum"])
+    r = rec("kd_zweimal")
+    check(r["kuend"] and r["kuend_ende"].date().isoformat() == plus(4) and r["resumed"] is None
+          and r["kuend_am"].date() == HEUTE - timedelta(days=3),
+          "wieder aufgenommen und erneut gekuendigt: die zweite Kuendigung gilt", str(r["kuend_ende"]))
+    r = rec("kd_rate")
+    check(r["kuend"] and r["pay_after_cancel"] is not None and r["kuend_ende"].date().isoformat() == plus(25),
+          "Rate nach der Kuendigung ohne 'Abo laeuft wieder': bleibt gekuendigt, Ende = bezahlt bis", str(r["kuend_ende"]))
+    r = rec("kd_wechsel")
+    check(r["cat"] == "OK" and not r["kuend"] and "zweite Bestellung" in r["kuend_hinweis"],
+          "zweite laufende Bestellung: kein Kuendiger", r["kuend_hinweis"])
+    r = rec("kd_pause")
+    check(r["cat"] == "A" and not r["kuend"] and r["kuend_hinweis"].startswith("Zahlungspause"),
+          "Kuendigung plus Zahlungspause: kein Kuendiger, Gruppe A", r["kuend_hinweis"])
+    r = rec("kd_namen")
+    check(r["cat"] == "OK" and r["kuend"] and "karla.neu" in r["alt"],
+          "Kuendiger mit laufendem Zugang: Namens-Treffer unter anderer E-Mail wird gefunden", r["alt"])
+    check(not rec("zahlt")["kuend"] and rec("zahlt")["alt"] == "" and rec("kuend_normal")["kuend"]
+          and rec("kuend_normal")["cat"] == "B", "ohne Kuendigung kein kuend; abgelaufene Kuendigung bleibt Gruppe B")
+    (rc, out) = still(chk.main, ["--db", db])
+    check(rc == 0 and "K GEKUENDIGT BEI ABLEFY, ZUGANG LAEUFT NOCH" in out and "FallKdNeu" in out and "FallKdScharf" not in
+          out.split("K GEKUENDIGT BEI ABLEFY")[1], "Liste fuer Menschen zeigt die laufenden Kuendiger, Scharfenberg-Muster nicht")
+
+    print("\n11) Kuendiger-Schritt: PROBE und Lauf OHNE Schalter schreiben keine Kuendiger-Zeile")
+    vorher, c0 = w.abbild(), len(tgm.calls)
+    (rc, out) = still(abg.main, ["--stichtag", S, "--kuendiger"])
+    check(rc == 0 and w.abbild() == vorher and len(tgm.calls) == c0 and "KUENDIGER NEU (9)" in out
+          and "Kuendiger-Schritt (EIN)" in out, "Probe mit Schalter: nichts geschrieben, kein Telegram, zeigt 9 neue",
+          out[-600:])
+    d0 = len(tgm.dms)
+    (rc, out) = still(abg.main, ["--stichtag", S, "--apply"])
+    z = w.zeilen(k["kd_pause"], "zahlungsausfall")
+    check(not con.execute("SELECT 1 FROM scheduled_access_revocations WHERE source=?", (KQ,)).fetchone()
+          and "AUS: nur Bericht" in out and "KUENDIGER NEU (9)" in out,
+          "Lauf ohne Schalter: Bericht zeigt die Kuendiger, es entsteht keine Kuendiger-Zeile")
+    check(len(z) == 1 and z[0][1] == "pending" and z[0][2] == plus(4) and not kz("kd_pause"),
+          "Kuendigung plus Zahlungspause: nur die Zahlungsausfall-Zeile (Ausfalltag + 7)", str(z))
+    check(len(tgm.dms) == d0 + 1 and "FallKdPause" in tgm.dms[-1] and "Kündigung bei Ablefy" not in tgm.dms[-1],
+          "DM ohne Schalter nennt nur den Zahlungsausfall")
+
+    print("\n12) Kuendiger-Schritt APPLY mit Schalter: neue Zeilen")
+    d0, c0 = len(tgm.dms), len(tgm.calls)
+    (rc, out) = still(abg.main, ["--stichtag", S, "--kuendiger", "--apply"])
+    neu_soll = {"kd_neu": 10, "kd_ohne_id": 10, "kd_wieder": 8, "kd_zweimal": 4, "kd_job_zahlt": 5, "kd_einmal": 10,
+                "kd_vorzeitig": 3, "kd_rate": 25, "kuend_normal": 1}
+    for name, tage in neu_soll.items():
+        z = kz(name)
+        ok = len(z) == 1 and z[0][1] == "pending" and z[0][3] == "kulanz" and z[0][2] == plus(tage)
+        check(ok, f"{name}: eine Zeile kulanz/ablefy_kuendigung, Entzug heute + {tage} T", str(z))
+    for name in ("kd_support", "kd_intern", "kd_scharf", "kd_pause", "kd_wechsel", "kd_status", "kd_max_wieder",
+                 "kuend_zahlt", "support_regrant", "zahlt", "pause_kuend_revoke"):
+        check(not kz(name), f"{name}: keine Kuendiger-Zeile")
+    z = kz("kd_neu")[0]
+    check(z[6] == 7101 and z[7] == "https://t.me/+linkKdNeu" and z[8] == iso(-10, True),
+          "Zeile traegt Telegram-ID, Einladungslink und Ablefys Enddatum", str(z))
+    check(kz("kd_vorzeitig")[0][8] == iso(-25, True),
+          "vorzeitige Kuendigung: valid_until = spaetestes bekanntes Zugangsende (sonst braeche der Job faelschlich ab)",
+          str(kz("kd_vorzeitig")))
+    z = kz("kd_namen")
+    check(len(z) == 1 and z[0][1] == "aborted_namenstreffer" and "karla.neu" in z[0][5],
+          "zahlt unter anderer Mail: nur ein Vermerk (aborted_namenstreffer), keine offene Zeile", str(z))
+    check(zeile(z_kd_support)[0] == "pending" and zeile(z_kd_max)[0] == "pending", "fremde offene Zeilen unveraendert")
+    dm = tgm.dms[-1] if len(tgm.dms) == d0 + 1 else ""
+    check(len(tgm.dms) == d0 + 1 and "Neue Kündigung bei Ablefy" in dm
+          and all(k[n]["nach"] in dm for n in neu_soll) and "FallKdSupport" not in dm and "FallKdScharf" not in dm
+          and "FallKdIntern" not in dm, "eine Sammel-DM mit genau den neuen Kuendigern", dm)
+    zeile_ohne = next((x for x in dm.split("\n") if "FallKdOhneId" in x), "")
+    zeile_mit = next((x for x in dm.split("\n") if "FallKdNeu" in x), "")
+    zeile_alt = next((x for x in dm.split("\n") if "FallKuendNormal" in x), "")
+    check("keine Telegram-ID" in zeile_ohne and "Telegram-ID ja" in zeile_mit and "gekündigt am" in zeile_mit
+          and "Entzug am" in zeile_mit and "schon vorbei" in zeile_alt,
+          "DM-Text: gekuendigt am, Entzug am, Telegram-ID ja/keine, Hinweis bei abgelaufener Laufzeit",
+          zeile_ohne + " / " + zeile_mit + " / " + zeile_alt)
+    check("Bitte prüfen" in dm and "Zweitmail" in dm and "karla.neu" in dm, "DM nennt den Namens-Treffer unter 'Bitte prüfen'")
+    check(all(t in out for t in ("KUENDIGER NEU (9)", "KUENDIGER NAMENS-TREFFER (1)", "KUENDIGER MIT ANDERER OFFENER ZEILE (2)",
+                                 "KUENDIGER SCHUTZKONTEN (1)", "KUENDIGER OHNE STATUS 'paid' (1)")),
+          "Bericht nennt neue Kuendiger, Namens-Treffer, fremde Zeilen, Schutzkonten, Status ohne 'paid'", out[-900:])
+    check(set(tgm.methoden(c0)) == {"sendMessage"}, "Kuendiger-Schritt ruft in Telegram nur sendMessage (DM an Max) auf")
+
+    print("\n13) Zweiter Lauf, Wiederaufnahme, jede Kuendigung nur einmal")
+    vorher, d0 = w.abbild(), len(tgm.dms)
+    (rc, out) = still(abg.main, ["--stichtag", S, "--kuendiger", "--apply"])
+    check(w.abbild() == vorher and len(tgm.dms) == d0 and "KUENDIGER-ZEILEN OFFEN (9)" in out,
+          "zweiter Lauf: keine zweite Zeile, kein zweiter Vermerk, keine DM", out[-600:])
+    w.wiederaufnahme(k["kd_wieder"], 0.01, bis_in=8, mit_zahlung=False)      # gleiches Enddatum: had_regrant saehe das nicht
+    con.execute("UPDATE scheduled_access_revocations SET status='aborted_manuell', result='von Hand geschlossen (Test)' "
+                "WHERE id=?", (kz("kd_einmal")[0][0],))
+    (rc, out) = still(abg.main, ["--stichtag", S, "--kuendiger", "--apply"])
+    z = kz("kd_wieder")
+    check(len(z) == 1 and z[0][1] == "aborted_regrant" and "Abo laeuft wieder seit" in z[0][5],
+          "Abo laeuft wieder (ohne neue Zahlung, gleiches Enddatum): Zeile zurueckgezogen", str(z))
+    dm = tgm.dms[-1] if len(tgm.dms) == d0 + 1 else ""
+    check("Kündigung zurückgenommen" in dm and "FallKdWieder" in dm and "FallKdEinmal" not in dm,
+          "DM meldet die zurueckgenommene Kuendigung", dm)
+    z = kz("kd_einmal")
+    behandelt = out.split("KUENDIGUNG SCHON EINMAL BEHANDELT")[1].split("KUENDIGER SCHUTZKONTEN")[0]
+    check(len(z) == 1 and z[0][1] == "aborted_manuell" and behandelt.startswith(" (2)") and "FallKdEinmal" in behandelt
+          and "Zweitmail" in behandelt,
+          "von Hand geschlossene Zeile: dieselbe Kuendigung bekommt keine neue Zeile (ebenso der Namens-Vermerk)",
+          str(z) + behandelt)
+    vorher, d0 = w.abbild(), len(tgm.dms)
+    still(abg.main, ["--stichtag", S, "--kuendiger", "--apply"])
+    check(w.abbild() == vorher and len(tgm.dms) == d0 and len(kz("kd_wieder")) == 1 and len(kz("kd_namen")) == 1,
+          "danach wieder ruhig: keine neue Zeile fuer den Wiederaufnehmer, kein zweiter Namens-Vermerk, keine DM")
+
+    print("\n14) Ablauf-Job am Laufzeitende (Job unveraendert)")
+    for name in ("kd_neu", "kd_ohne_id", "kd_job_zahlt", "kd_vorzeitig"):
+        con.execute("UPDATE scheduled_access_revocations SET revoke_at=? WHERE dashboard_user_id=? AND source=? "
+                    "AND status='pending'", (HEUTE.isoformat(), k[name]["id"], KQ))
+    for uid in (7101, 7102, 7103, 7105, 7106, 7107, 7108, 7109):
+        tgm.rein(uid)
+    w.zahlung(k["kd_job_zahlt"], 0.01, naechste_in=35)                       # zahlt nach dem Abgleich, vor dem Job
+    c0, d0 = len(tgm.calls), len(tgm.dms)
+    job.APPLY = True
+    job._PRUEFER.update(versucht=False, modul=None)
+    (_, out) = still(job.main)
+    z = kz("kd_neu")[0]
+    check(z[1] == "done" and tgm.st(7101) == ("left", "left") and tuple(w.stand(k["kd_neu"])) == ("cancelled", 0)
+          and "https://t.me/+linkKdNeu" in tgm.links,
+          "Kuendiger mit Telegram-ID: am Laufzeitende entfernt (left/left, ohne Sperre), DB gesperrt, Link widerrufen", str(z))
+    z = kz("kd_ohne_id")[0]
+    check(z[1] == "needs_manual" and "DB gesperrt" in z[5] and tuple(w.stand(k["kd_ohne_id"])) == ("cancelled", 0)
+          and "https://t.me/+linkKdOhne" in tgm.links,
+          "Kuendiger ohne Telegram-ID: DB gesperrt + Link widerrufen, Zeile needs_manual", str(z))
+    z = kz("kd_job_zahlt")[0]
+    check(z[1] == "aborted_regrant" and tgm.st(7105) == ("member", "member")
+          and tuple(w.stand(k["kd_job_zahlt"])) == ("paid", 1),
+          "neue Zahlung vor dem Job: Job bricht ab (aborted_regrant), Kunde bleibt drin", str(z))
+    z = kz("kd_vorzeitig")[0]
+    check(z[1] == "done" and tgm.st(7108) == ("left", "left"),
+          "vorzeitige Kuendigung: der Job bricht NICHT faelschlich wegen des alten Zugangs ab", str(z))
+    gebannt = {p.get("user_id") for m, p in tgm.calls[c0:] if m == "banChatMember"}
+    check(gebannt == {"7101", "7108"}, "banChatMember nur fuer die zwei faelligen Kuendiger mit ID", str(gebannt))
+    dms = tgm.dms[d0:]
+    check(len(dms) == 2 and sum("[MANUELL NOETIG]" in d for d in dms) == 1 and sum("[KICK ABGEBROCHEN]" in d for d in dms) == 1,
+          "DMs des Jobs: 1x manuell noetig, 1x Kick abgebrochen", str(dms))
+    check(kz("kd_zweimal")[0][1] == "pending" and kz("kd_rate")[0][1] == "pending" and tgm.st(7109) == ("member", "member")
+          and tgm.st(7102) == ("member", "member") and zeile(z_kd_support)[0] == "pending",
+          "nicht faellige Kuendiger-Zeilen und fremde Zeilen unberuehrt")
+
+    print("\n15) Abgleich nach dem Job, Meldung zu fremder Zeile, alter Check")
+    vorher, d0 = w.abbild(), len(tgm.dms)
+    (rc, out) = still(abg.main, ["--stichtag", S, "--kuendiger", "--apply"])
+    check(w.abbild() == vorher and len(tgm.dms) == d0 and len(kz("kd_job_zahlt")) == 1,
+          "nach dem Job: keine neue Zeile (Entfernte, Abgebrochener zahlt wieder), keine DM", out[-600:])
+    w.wiederaufnahme(k["kd_max_wieder"], 0.01, bis_in=3, mit_zahlung=False)
+    (rc, out) = still(abg.main, ["--stichtag", S, "--kuendiger", "--apply"])
+    dm = tgm.dms[-1] if len(tgm.dms) == d0 + 1 else ""
+    check(zeile(z_kd_max)[0] == "pending" and "ZEILE OFFEN, ABO LAEUFT WIEDER (1)" in out
+          and "Bitte prüfen" in dm and "FallKdMaxWieder" in dm and f"Zeile {z_kd_max}" in dm,
+          "fremde Zeile (Quelle max) offen, Abo laeuft wieder: Zeile bleibt, Max bekommt 'Bitte prüfen'", dm)
+    with open(os.path.join(scripts, "check_nichtzahler.py"), encoding="utf-8") as f:
+        v5 = f.read()
+    with open(os.path.join(scripts, "check_nichtzahler.py"), "w", encoding="utf-8") as f:
+        f.write(v5.replace("def kuendigung(", "def kuendigung_fehlt("))
+    try:
+        abg.lade_check()
+        ok = False
+    except ImportError:
+        ok = True
+    with open(os.path.join(scripts, "check_nichtzahler.py"), "w", encoding="utf-8") as f:
+        f.write(v5)
+    check(ok, "Abgleich laedt einen Check ohne Kuendiger-Logik (v4) nicht")
+
+    print("\n16) Fehlerfall: bricht der Abgleich ab, ist nichts halb geschrieben")
+    k["kd_spaet"] = w.konto("kd_spaet", tg=7112)
+    w.zahlung(k["kd_spaet"], 20, naechste_in=10); w.kuendigung(k["kd_spaet"], 1, ende_in=10)
+    k["kd_spaet2"] = w.konto("kd_spaet2")
+    w.zahlung(k["kd_spaet2"], 20, naechste_in=10); w.kuendigung(k["kd_spaet2"], 1, ende_in=10)
+    vorher = w.abbild()
+    echt = abg.grund_kuendigung
+    zaehler = {"n": 0}
+
+    def kaputt(r):
+        zaehler["n"] += 1
+        if zaehler["n"] == 2:
+            raise RuntimeError("Testfehler beim Planen")
+        return echt(r)
+
+    abg.grund_kuendigung = kaputt
+    try:
+        still(abg.main, ["--stichtag", S, "--kuendiger", "--apply"])
+        ok = False
+    except RuntimeError:
+        ok = True
+    abg.grund_kuendigung = echt
+    check(ok and w.abbild() == vorher, "Fehler mitten im Planen: keine einzige Zeile geschrieben")
+    d0 = len(tgm.dms)
+    still(abg.main, ["--stichtag", S, "--kuendiger", "--apply"])
+    check(len(kz("kd_spaet")) == 1 and len(kz("kd_spaet2")) == 1 and len(tgm.dms) == d0 + 1,
+          "naechster Lauf holt beide nach, eine DM")
 
 
 def fmt_d(d):

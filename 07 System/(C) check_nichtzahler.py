@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""(C) check_nichtzahler.py — NUR LESEN: aktive Kunden ohne bezahlten Zeitraum pruefen (v4, 2026-12-04).
+"""(C) check_nichtzahler.py — NUR LESEN: aktive Kunden ohne bezahlten Zeitraum pruefen (v5, 2026-12-09).
 
 Schreibt NICHTS: Datenbank schreibgeschuetzt (mode=ro). Telegram nur mit --tg und dann nur getChatMember.
 Der Bot-Token wird ueber load_env() geladen, nie ausgegeben, nie kopiert, nie in eine Datei geschrieben.
@@ -30,6 +30,16 @@ Versionen:
       4. Eine laufende SEPA-Lastschrift deckt nur, solange danach nichts anderes kam: ein spaeterer
          Fehler, eine Pause oder die Zahlung selbst loesen sie ab.
       Dazu: Logik als Funktionen, JSON-Ausgabe, Spalte "pausiert seit / Tage".
+  v5  (2026-12-09) Kuendigungen fuer den Kuendiger-Schritt des Abgleichs:
+      1. Eine Kuendigung gilt nur, solange danach kein Event derselben Bestellung mit dem Status
+         'active_subscription' kam ("Abo laeuft wieder", in der Regel order.subscription.paying).
+         Danach ist die Bestellung nicht mehr gekuendigt (Fall Scharfenberg, Order 16543830:
+         Kuendigung 25.10., wieder aufgenommen 13.11., erneut gekuendigt 06.12.).
+      2. Neue Felder je Konto: kuend (Kuendigung gilt), kuend_am, kuend_ende, kuend_oid,
+         kuend_hinweis, resumed (wieder aufgenommen am), grant_max. kuend ist nur wahr, wenn die
+         gekuendigte Bestellung keine Zahlungspause hat und keine zweite Bestellung weiterlaeuft.
+      3. Der Namens-Treffer unter anderer E-Mail wird auch fuer Kuendiger gesucht, deren Zugang noch laeuft.
+      4. Die Liste fuer Menschen zeigt zusaetzlich die Kuendiger, deren Zugang noch laeuft.
 
 Deckung PRO ORDER unseres Produkts (517561/517562):
   - pausiert:    Ende am Pausentag (erster Zahlungs-REVOKE). Eine SPAETERE Zahlung oder ein neuer
@@ -42,7 +52,8 @@ Mehrfach-Bestellungen zaehlen zusammen (E-Mail inkl. gmail/googlemail-Alias + Or
 Fuer offene Faelle zusaetzlich: zahlt jemand mit demselben Vor- + Nachnamen unter ANDERER E-Mail?
 
 Gruppen: OK gedeckt · A Ablefy hat pausiert · B gekuendigt + abgelaufen · C Zahlung fehlgeschlagen ohne
-Entzug · E nie bezahlt · F Zeitraum abgelaufen ohne Event. Der Abgleich handelt nur bei A und C.
+Entzug · E nie bezahlt · F Zeitraum abgelaufen ohne Event. Der Abgleich handelt bei A und C
+(Zahlungsausfall) und, ueber das Feld kuend, bei gueltigen Kuendigungen (Kuendiger-Schritt).
 """
 import argparse
 import json
@@ -164,6 +175,7 @@ class Ereignisse:
 def _neue_order():
     return {"pays": [], "next_rate": None, "yearly": False,
             "canceled_at": None, "cancel_end": None, "pay_after_cancel": None,
+            "resumed_at": None, "canceled_prev": None,   # v5: wieder aufgenommen am / die aufgehobene Kuendigung
             "revoke_at": None,                    # letzter REVOKE, egal welcher Art
             "pause_at": None, "pause_state": "",  # erster Zahlungs-REVOKE seit der letzten Zahlung
             "grant_end": None, "pending_at": None, "err": [], "first_err": None,
@@ -194,6 +206,12 @@ def analyse(zeilen, now):
         except (TypeError, ValueError):
             amount = 0.0
 
+        # v5: Abo laeuft wieder. Jedes spaetere Event derselben Bestellung mit dem Status
+        # 'active_subscription' hebt die Kuendigung auf (im Zweifel fuer den Kunden).
+        if o["canceled_at"] and state == "active_subscription" and ev != "order.subscription.canceled":
+            o["resumed_at"], o["canceled_prev"] = t, o["canceled_at"]
+            o["canceled_at"], o["cancel_end"], o["pay_after_cancel"] = None, None, None
+
         if ev == "payment.successful":
             o["pays"].append(t)
             o["first_err"] = None
@@ -219,6 +237,7 @@ def analyse(zeilen, now):
                 o["pending_at"] = t                           # SEPA-Lastschrift laeuft
         elif ev == "order.subscription.canceled":
             o["canceled_at"] = t
+            o["resumed_at"] = None                            # erneut gekuendigt: diese Kuendigung gilt
         elif ev in ("order.subscription.paused", "order.subscription.not_completed", "chargeback.successful"):
             o["pending_at"] = None
         elif ev == "payer.access.changed":
@@ -263,6 +282,36 @@ def analyse(zeilen, now):
         if o["pending_at"] and now - o["pending_at"] <= timedelta(days=SEPA_TAGE):
             sepa = True
     return orders, best_end, best_oid, sepa, name
+
+
+def laeuft_ungekuendigt(o, now, grenze):
+    """Eine NICHT gekuendigte Bestellung, die den Zugang weiter traegt (bezahlt oder SEPA laeuft)."""
+    if o["canceled_at"]:
+        return False
+    if o["pending_at"] and now - o["pending_at"] <= timedelta(days=SEPA_TAGE):
+        return True
+    return bool(not o["pause_at"] and not o["revoke_at"] and o["end"] and o["end"] >= grenze)
+
+
+def kuendigung(orders, now, kulanz_tage=0):
+    """v5: Gilt fuer das Konto eine Kuendigung bei Ablefy?
+
+    -> (gilt, order_id, gekuendigt_am, ende, hinweis). gilt ist nur wahr, wenn die gekuendigte
+    Bestellung keine Zahlungspause hat (dann laeuft die Zahlungsausfall-Regel) und keine zweite,
+    nicht gekuendigte Bestellung den Zugang weiter traegt (z. B. Wechsel aufs Jahresabo).
+    Ohne gueltige Kuendigung: (False, None, None, None, "").
+    """
+    gek = [(oid, o) for oid, o in orders.items() if o["canceled_at"]]
+    if not gek:
+        return False, None, None, None, ""
+    oid, o = max(gek, key=lambda x: x[1]["end"] or x[1]["canceled_at"])
+    grenze = now - timedelta(days=kulanz_tage)
+    for oid2, o2 in orders.items():
+        if laeuft_ungekuendigt(o2, now, grenze):
+            return False, oid, o["canceled_at"], o["end"], f"zweite Bestellung {oid2} laeuft weiter"
+    if o["pause_at"]:
+        return False, oid, o["canceled_at"], o["end"], "Zahlungspause, es gilt die Zahlungsausfall-Regel"
+    return True, oid, o["canceled_at"], o["end"], ""
 
 
 # --------------------------------------------------------------------------- Konten
@@ -334,9 +383,14 @@ def bewerte(konto, ereignisse, now, kulanz_tage=KULANZ_TAGE, konten_nach_mail=No
         warum = (f"bezahlter Zeitraum abgelaufen am {fmt(best_end)}, kein Event danach"
                  + (f" (letztes: {le[0]} / {le[1]} am {fmt(le[2])})" if le else ""))
 
+    # v5: Kuendigung auf Konto-Ebene, dazu die letzte Wiederaufnahme und das spaeteste bekannte Zugangsende
+    kuend, kuend_oid, kuend_am, kuend_ende, kuend_hinweis = kuendigung(orders, now, kulanz_tage)
+    resumed = max((x["resumed_at"] for x in orders.values() if x["resumed_at"]), default=None)
+    grant_max = max((e for x in orders.values() for e in (x["grant_end"], x["cancel_end"]) if e), default=None)
+
     # Zahlt dieselbe Person unter einer anderen E-Mail? Im Zweifel fuer den Kunden: mind. 3 Tage Kulanz.
     alt, alt_mail, alt_konto = "", "", None
-    if cat != "OK" and name[1]:
+    if (cat != "OK" or kuend) and name[1]:
         alt_zeilen = ereignisse.unter_anderer_mail(name[0], name[1], konto["email"])
         if alt_zeilen:
             _, a_end, _, a_sepa, _ = analyse(alt_zeilen, now)
@@ -369,6 +423,8 @@ def bewerte(konto, ereignisse, now, kulanz_tage=KULANZ_TAGE, konten_nach_mail=No
         "first_err": o["first_err"] if o else None,
         "canceled": o["canceled_at"] if o else None, "cancel_end": o["cancel_end"] if o else None,
         "pay_after_cancel": o["pay_after_cancel"] if o else None,
+        "kuend": kuend, "kuend_oid": kuend_oid, "kuend_am": kuend_am, "kuend_ende": kuend_ende,
+        "kuend_hinweis": kuend_hinweis, "resumed": resumed, "grant_max": grant_max,
         "last_ev": f"{le[0]}/{le[1]}@{fmt(le[2])}" if le else "-",
     }
 
@@ -492,6 +548,16 @@ def main(argv=None):
                 teile.append(f"TG {r['tg_main']}/{r['tg_scalp']}")
             teile.append((r["alt"] + " | " if cat == "N" else "") + r["warum"])
             print("  " + " | ".join(teile) + (f"  <<< NICHT ANFASSEN: {r['schutz']}" if r["schutz"] else ""))
+        print()
+    laufende = sorted((r for r in recs if r["cat"] == "OK" and r["kuend"]), key=lambda x: x["kuend_ende"] or now)
+    if laufende:
+        print(f"=== K GEKUENDIGT BEI ABLEFY, ZUGANG LAEUFT NOCH ({len(laufende)}) ===")
+        for r in laufende:
+            print("  " + " | ".join([f"id {r['id']:>3}", f"{r['email']:<34}", f"{r['name'][:24]:<24}",
+                                     f"gekuendigt am {fmt(r['kuend_am'])}", f"Laufzeitende {fmt(r['kuend_ende'])}",
+                                     f"Telegram-ID {'ja' if r['tg'] else 'nein'}"])
+                  + (f" | {r['alt']}" if r["alt"] else "")
+                  + (f"  <<< NICHT ANFASSEN: {r['schutz']}" if r["schutz"] else ""))
         print()
     print("ZUSAMMENFASSUNG OFFEN: " + " | ".join(
         f"{c}={sum(1 for r in offen if (bool(r['alt']) if c == 'N' else (r['cat'] == c and not r['alt'])))}"

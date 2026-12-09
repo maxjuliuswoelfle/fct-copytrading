@@ -1,9 +1,75 @@
 # (C) Plan: Ablefy-Kündiger bekommen von selbst eine Entzugs-Zeile
-> ↩ [[CLAUDE|FCT Copytrading]] · gehört zu [[09 Iteration Logs/(C) Nichtzahler-Check 2026-12-04|(C) Nichtzahler-Check 2026-12-04]] · Stand 04.12.2026, 18:45 UTC
+> ↩ [[CLAUDE|FCT Copytrading]] · gehört zu [[09 Iteration Logs/(C) Nichtzahler-Check 2026-12-04|(C) Nichtzahler-Check 2026-12-04]] · Plan vom 04.12.2026, 18:45 UTC · **Stand 09.12.2026: scharf seit 13:02 UTC (Ja von Max W.), erster Lauf Do 10.12., 08:45 UTC**
 
 Auftrag Max W. (04.12.): „Wer nur bei Ablefy kündigt, bekommt heute nie eine Zeile. Leg mir bis Montag einen Plan vor, wie der neue Abgleich für solche Kündiger von selbst eine Zeile zum Laufzeitende anlegt und mir das meldet. Noch nichts bauen.“
 
-**Gebaut ist nichts.** Antwort Max W. (04.12., spät): „einverstanden wie empfohlen. Am Montag geht die Automatik scharf, wie sie getestet ist, der Kündiger-Schritt kommt danach mit eigenem Ja.“ Der Bau wartet also auf dieses eigene Ja. **Stand 07.12.:** Die Automatik ist seit 10:11 UTC scharf (ohne Kündiger-Schritt). Max W. am 07.12.: „Der Kündiger-Schritt kommt danach als eigener Schritt mit eigenem Ja, nicht heute.“
+## ✅ Scharf seit 09.12.2026, 13:02 UTC
+
+Ja von Max W. (09.12., nach dem Probelauf): „Ja, beides: Zeilen für Teller und Hamacher über den Job (Einladungslink widerrufen), und der Kündiger-Schritt geht scharf. Danach zurücklesen. Den ersten Lauf morgen um 12:45 Uhr sehen wir uns zusammen an.“
+
+- **Installiert auf Server 2** (`/home/botuser/scripts/`, root, 644, 13:01 UTC): `check_nichtzahler.py` **v5** (md5 `f8e892e5…`), `nichtzahler_abgleich.py` (`044d88e5…`), `test_nichtzahler_abgleich.py` (`93034b63…`). `revoke_access_daily.py` ist unverändert (`f2128942…`). Repo und Server sind bei allen Dateien gleich.
+- **Dienst:** `/etc/systemd/system/nichtzahler-abgleich.service` mit `ExecStart … nichtzahler_abgleich.py --apply --stichtag 2026-12-05 --kuendiger` (md5 `8c3f530a…`, gleich der Datei im Repo), `systemctl daemon-reload` um 13:02 UTC. Der Timer ist unverändert (`fb3354de…`) und eingeschaltet, nächster Lauf Do 10.12., 08:45 UTC. Beim Neuladen ist kein Lauf gestartet.
+- **Geprüft vor dem Schalter:** Testskript im Zwischenordner und am Zielort je 167/167. Probe mit `--kuendiger` ohne `--apply` im Zwischenordner (13:01 UTC) und am Zielort (13:02 UTC): KUENDIGER NEU 0, dieselben sechs Konten mit anderer offener Zeile wie im Probelauf vom Vormittag, fünf Schutzkonten ohne Zeile. Der Zahlungsausfall-Teil ist unverändert (NEU 0, ALTBESTAND 9). Der Ablauf-Job lädt den neuen Check (geprüft), sein Probelauf zeigt „Nichts faellig“.
+- **Sicherung `/root/backup-kuendiger-schritt-20261209/`:** `copy_trading_vor_kuendiger_schritt_1300.db`, Ordner `alt/` (die vier Skripte und die zwei Unit-Dateien vor dem Tausch), Ordner `neu/` (die installierten Dateien). Im selben Ordner `copy_trading_vor_teller_hamacher_1258.db` (vor den Zeilen 105 und 106).
+- **Zurück:** nur den Kündiger-Schritt abschalten: `--kuendiger` aus `ExecStart` nehmen, `systemctl daemon-reload`. Ganz zurück auf den Stand vom 07.12.: die Dateien aus `alt/` zurückkopieren, nur auf Max' Wort.
+- **Erster Lauf:** Do 10.12., 08:45 UTC (12:45 Uhr Dubai). Max und Claude sehen ihn zusammen an (keine geplante Aufgabe).
+
+## Stand 09.12.2026 vor dem Ja: gebaut, getestet, Probelauf gezeigt (damals nicht installiert)
+
+Auftrag Max W. (09.12.): „so weit vorbereiten, dass er nach meinem Ja live gehen kann. Bauen, trocken testen, Probelauf auf echten Daten zeigen (wer bekäme eine Zeile, zu wann). Auf dem Server nichts installieren.“
+
+**Was im Repo lag (zu dem Zeitpunkt nicht auf dem Server, dort lief noch Check v4 und der Abgleich ohne Kündiger-Schritt):**
+- `(C) check_nichtzahler.py` **v5** (md5 `f8e892e5…`): erkennt die Wiederaufnahme nach einer Kündigung und liefert je Konto „Kündigung gilt“, Kündigungstag, Laufzeitende, „wieder aufgenommen am“.
+- `(C) nichtzahler_abgleich.py` (md5 `044d88e5…`): Kündiger-Schritt hinter dem Schalter `--kuendiger`. Ohne den Schalter schreibt der Abgleich genau wie bisher, der Kündiger-Teil steht dann nur im Bericht.
+- `(C) test_nichtzahler_abgleich.py` (md5 `93034b63…`): 167 Prüfungen (vorher 105).
+- `(C) revoke_access_daily.py`: unverändert (md5 `f2128942…`, gleich dem Stand auf dem Server).
+
+**Trockentest:** 167/167 lokal (Python 3.13) und 167/167 auf Server 2 (Python 3.12, in einem Wegwerf-Ordner, der danach wieder entfernt wurde; als Ablauf-Job lief dabei genau die Fassung, die auf dem Server installiert ist).
+
+**Probelauf auf den echten Daten (09.12., 10:21 UTC, nur gelesen, nichts geschrieben, keine Nachricht):**
+- **Wer bekäme heute eine Zeile: niemand.** Alle sechs Kunden mit gültiger Ablefy-Kündigung haben schon eine Zeile, jeweils zum selben Tag wie das Laufzeitende bei Ablefy:
+
+| Konto | Gekündigt | Laufzeitende Ablefy | Vorhandene Zeile |
+|---|---|---|---|
+| 292 Enrico Scharfenberg | 06.12. | 13.12.2026 | 103 (`max`), 13.12. |
+| 487 Francisco Schnell | 04.12. | 16.12.2026 | 102 (`max`), 16.12. |
+| 500 Tim Sczygiol | 08.12. | 27.12.2026 | 104 (`support`), 27.12. |
+| 179 Andreas Boon | 06.12. | 28.12.2026 | 28 (`support`), 28.12. |
+| 244 Frank Dischereit | 01.12. | 30.12.2026 | 37 (`support`), 30.12. |
+| 132 Martin Nimsky | 20.10. | 28.06.2027 | 18 (`support`), 28.06.2027 |
+
+- Keine Zeile für die fünf Schutzkonten (30, 31, 49, 77, 201) und für sechs Konten, bei denen eine Bestellung gekündigt ist und eine zweite weiterläuft (47, 55, 112, 252, 280, 293).
+- **Gegenprobe mit der Sicherung vom 04.12., 17:59 UTC** (vor den von Hand angelegten Zeilen): Der Schritt hätte genau drei Zeilen angelegt, Quinke (383) und Baur (495) zum 06.12., Schnell (487) zum 16.12. Scharfenberg (292) hätte keine bekommen, weil er am 13.11. wieder aufgenommen hatte. Das sind genau die Zeilen, die am 04.12. von Hand entstanden sind.
+- **Alter Check gegen neuen Check, alle 470 Konten:** kein Unterschied in Gruppe, Laufzeitende, Ausfalltag oder Begründung. Eine Wiederaufnahme nach Kündigung kennt der neue Check bei zwei Bestellungen: 16543830 (Scharfenberg, 13.11., danach am 06.12. erneut gekündigt) und 16427616 (Max' eigenes Konto, 15.06.).
+
+**Wo der Bau vom Plan abweicht:**
+1. **Wiederaufnahme** ist jedes Event derselben Bestellung nach der Kündigung mit dem Status `active_subscription`, nicht nur „Abo läuft wieder“ (`order.subscription.paying`). Auf den echten Daten ist das dasselbe (dieselben zwei Bestellungen unter 207 gekündigten). Der Unterschied greift nur, wenn Ablefy einmal ein Event nicht schickt; dann entscheidet der Schritt für den Kunden.
+2. **Zusätzliche Meldung „Zeile offen, Abo läuft wieder“:** Hat ein Kunde eine offene Zeile aus Support oder von Max und nimmt das Abo wieder auf, zieht der Schritt die fremde Zeile nicht zurück, er meldet es (im Bericht immer, in der Sammel-Nachricht am ersten Tag).
+3. **Jede Kündigung wird nur einmal behandelt:** Ist eine Zeile zu dieser Kündigung schon geschlossen worden (vom Job oder von Hand), legt der Schritt keine neue an.
+4. **Namens-Treffer** (dieselbe Person mit zweitem, zahlendem Konto) bekommen keine offene Zeile, nur einen Vermerk und eine Meldung „bitte prüfen“.
+5. **Schalter `--kuendiger`:** Der Schritt ist am Dienst einzeln ein- und ausschaltbar.
+6. Eine der 105 alten Prüfungen ist umformuliert („Zahlung nach Kündigung zählt“ prüft jetzt die Wiederaufnahme), der geprüfte Fall ist derselbe.
+
+**Was bleibt, wie es ist:** Bestehende Zeilen aus Support oder von Max fasst der Schritt nicht an. Jahresabos ohne Kündigungs-Event bei Ablefy sieht er weiter nicht (zurzeit acht offene Support-Zeilen ohne Ablefy-Event: Kremser 48, Brunzel 19 bis 21, Grosser 32, Adams 11, Köhler 38, Aschenbrenner 7).
+
+**„Kündigung vorgemerkt“ sieht der Schritt nicht:** Ablefy kennt seit Dezember das Event `order.subscription.scheduled_cancellation` (Bestellung bleibt `active_subscription`). Der Schritt reagiert erst auf das eigentliche Kündigungs-Event. Bisher gibt es genau einen solchen Fall (Rudolph, 213, Bestellung 16524388, seit 05.12. von Hand entfernt), kein aktives Konto ist betroffen (Stand 09.12.).
+
+**Restlücke:** Der Ablauf-Job selbst erkennt eine Wiederaufnahme nur, wenn sie ein späteres Laufzeitende bringt. Bei Zeilen des Kündiger-Schritts zieht deshalb der Abgleich zehn Minuten vorher (08:45 UTC) die Zeile zurück. Nimmt jemand am Entzugstag zwischen 08:45 und 08:55 UTC wieder auf, ohne dass sich das Laufzeitende ändert, entfernt ihn der Job trotzdem. Bei Zeilen aus anderer Quelle (Scharfenberg, Zeile 103) kommt nur die Meldung; die Prüfung am 12.12. bleibt deshalb nötig.
+
+**Scharfschalten nach Max' Ja (✅ ausgeführt am 09.12.2026, 13:00 bis 13:02 UTC; die Schritte zum Nachlesen):**
+1. Sicherung nach `/root/backup-kuendiger-schritt-<Datum>/`: Datenbank, die drei Skripte aus `/home/botuser/scripts/`, die Dienst-Datei.
+2. `check_nichtzahler.py`, `nichtzahler_abgleich.py`, `test_nichtzahler_abgleich.py` nach `/home/botuser/scripts/` kopieren, Test am Zielort (167/167).
+3. Probe ohne Schreiben am Zielort (`nichtzahler_abgleich.py --stichtag 2026-12-05 --kuendiger`, ohne `--apply`); jede Zeile, die neu entstünde, vorher an Max.
+4. In `/etc/systemd/system/nichtzahler-abgleich.service` an `ExecStart` den Schalter `--kuendiger` anhängen, `systemctl daemon-reload`. Die Dienst-Datei im Repo erst dann anpassen, damit Repo und Server gleich bleiben.
+5. Am nächsten Tag nach 09:00 UTC die Logs lesen (offen: Do 10.12., zusammen mit Max).
+
+**Zurück:** `--kuendiger` aus `ExecStart` nehmen und `systemctl daemon-reload`; der Abgleich läuft dann wie seit dem 07.12. Check v5 kann liegen bleiben (für den Zahlungsausfall-Teil rechnet er auf allen 470 Konten gleich wie v4). Offene Zeilen der Quelle `ablefy_kuendigung` blieben dann stehen und müssten einzeln angesehen werden.
+
+---
+
+## Der Plan vom 04.12. (unverändert)
+
+**Stand 04.12.: Gebaut war nichts.** Antwort Max W. (04.12., spät): „einverstanden wie empfohlen. Am Montag geht die Automatik scharf, wie sie getestet ist, der Kündiger-Schritt kommt danach mit eigenem Ja.“ Der Bau wartet also auf dieses eigene Ja. **Stand 07.12.:** Die Automatik ist seit 10:11 UTC scharf (ohne Kündiger-Schritt). Max W. am 07.12.: „Der Kündiger-Schritt kommt danach als eigener Schritt mit eigenem Ja, nicht heute.“
 
 ## Das Problem in einem Satz
 

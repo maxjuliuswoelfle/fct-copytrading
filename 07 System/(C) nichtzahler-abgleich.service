@@ -10,5 +10,8 @@ WorkingDirectory=/home/botuser/scripts
 # laufen automatisch, alles davor meldet der Abgleich nur (Altbestand). Der Stichtag bleibt
 # fest, auch wenn spaeter scharfgeschaltet wird; sonst blieben die Ausfaelle dazwischen liegen.
 # Zum Zurueckschalten auf PROBE einfach --apply entfernen.
-# Braucht im selben Ordner: check_nichtzahler.py (v4) und revoke_access_daily.py (Stand 2026-12-04).
-ExecStart=/usr/bin/python3 nichtzahler_abgleich.py --apply --stichtag 2026-12-05
+# Kuendiger-Schritt (--kuendiger) SCHARF seit 2026-12-09 nach dem Ja von Max W. (Probe am selben Tag:
+# keine neue Zeile). Wer nur bei Ablefy kuendigt, bekommt eine Zeile zum Laufzeitende (ohne Sperre).
+# Nur diesen Schritt abschalten: --kuendiger entfernen, dann systemctl daemon-reload.
+# Braucht im selben Ordner: check_nichtzahler.py (v5) und revoke_access_daily.py (Stand 2026-12-04).
+ExecStart=/usr/bin/python3 nichtzahler_abgleich.py --apply --stichtag 2026-12-05 --kuendiger
