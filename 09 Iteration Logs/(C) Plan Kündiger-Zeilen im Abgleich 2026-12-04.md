@@ -12,7 +12,7 @@ Ja von Max W. (09.12., nach dem Probelauf): „Ja, beides: Zeilen für Teller un
 - **Geprüft vor dem Schalter:** Testskript im Zwischenordner und am Zielort je 167/167. Probe mit `--kuendiger` ohne `--apply` im Zwischenordner (13:01 UTC) und am Zielort (13:02 UTC): KUENDIGER NEU 0, dieselben sechs Konten mit anderer offener Zeile wie im Probelauf vom Vormittag, fünf Schutzkonten ohne Zeile. Der Zahlungsausfall-Teil ist unverändert (NEU 0, ALTBESTAND 9). Der Ablauf-Job lädt den neuen Check (geprüft), sein Probelauf zeigt „Nichts faellig“.
 - **Sicherung `/root/backup-kuendiger-schritt-20261209/`:** `copy_trading_vor_kuendiger_schritt_1300.db`, Ordner `alt/` (die vier Skripte und die zwei Unit-Dateien vor dem Tausch), Ordner `neu/` (die installierten Dateien). Im selben Ordner `copy_trading_vor_teller_hamacher_1258.db` (vor den Zeilen 105 und 106).
 - **Zurück:** nur den Kündiger-Schritt abschalten: `--kuendiger` aus `ExecStart` nehmen, `systemctl daemon-reload`. Ganz zurück auf den Stand vom 07.12.: die Dateien aus `alt/` zurückkopieren, nur auf Max' Wort.
-- **Erster Lauf:** Do 10.12., 08:45 UTC (12:45 Uhr Dubai). Max und Claude sehen ihn zusammen an (keine geplante Aufgabe).
+- **Erster Lauf:** Do 10.12., 08:45 UTC (12:45 Uhr Dubai). Kein gemeinsames Ansehen und keine geplante Aufgabe (Max W., 09.12.: „Ich sehe die Meldung im Kurz-Check.“). Der Abgleich schickt nur bei einer Änderung eine Nachricht und bei einem Abbruch eine Fehlermeldung; ohne Änderung steht nur im Log „Keine Aenderung, keine DM.“
 
 ## Stand 09.12.2026 vor dem Ja: gebaut, getestet, Probelauf gezeigt (damals nicht installiert)
 
@@ -61,7 +61,7 @@ Auftrag Max W. (09.12.): „so weit vorbereiten, dass er nach meinem Ja live geh
 2. `check_nichtzahler.py`, `nichtzahler_abgleich.py`, `test_nichtzahler_abgleich.py` nach `/home/botuser/scripts/` kopieren, Test am Zielort (167/167).
 3. Probe ohne Schreiben am Zielort (`nichtzahler_abgleich.py --stichtag 2026-12-05 --kuendiger`, ohne `--apply`); jede Zeile, die neu entstünde, vorher an Max.
 4. In `/etc/systemd/system/nichtzahler-abgleich.service` an `ExecStart` den Schalter `--kuendiger` anhängen, `systemctl daemon-reload`. Die Dienst-Datei im Repo erst dann anpassen, damit Repo und Server gleich bleiben.
-5. Am nächsten Tag nach 09:00 UTC die Logs lesen (offen: Do 10.12., zusammen mit Max).
+5. Am nächsten Tag nach 09:00 UTC die Logs lesen (entfällt für den 10.12.: Max W. sieht die Meldung im Kurz-Check, Entscheidung 09.12.).
 
 **Zurück:** `--kuendiger` aus `ExecStart` nehmen und `systemctl daemon-reload`; der Abgleich läuft dann wie seit dem 07.12. Check v5 kann liegen bleiben (für den Zahlungsausfall-Teil rechnet er auf allen 470 Konten gleich wie v4). Offene Zeilen der Quelle `ablefy_kuendigung` blieben dann stehen und müssten einzeln angesehen werden.
 
